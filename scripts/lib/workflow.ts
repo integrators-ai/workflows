@@ -54,7 +54,7 @@ export function dispatchInputs(wf: Workflow): string[] {
 
 /**
  * The branch whose workflows describe a repo: the first that calls
- * Pursuit-Amsterdam/workflows, default branch first; else the default branch.
+ * integrators-ai/workflows, default branch first; else the default branch.
  * A repo can keep `.github/` on develop only (den-haag-casusregie-automations).
  */
 export function workflowBranch(branches: { branch: string; calls: boolean }[]): string {
@@ -64,5 +64,5 @@ export function workflowBranch(branches: { branch: string; calls: boolean }[]): 
 /** What the audit says when the workflows come from another branch than the default. */
 export function workflowBranchFinding(def: string, from: string): string | null {
     if (from === def) return null;
-    return `only ${from} has workflows that call Pursuit-Amsterdam/workflows, ${def} has none: workflow_run, workflow_dispatch and schedule only start workflows on ${def}, so CD never starts; merge .github/ into ${def}`;
+    return `only ${from} has workflows that call integrators-ai/workflows, ${def} has none: workflow_run, workflow_dispatch and schedule only start workflows on ${def}, so CD never starts; merge .github/ into ${def}`;
 }

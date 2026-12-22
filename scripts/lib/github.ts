@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { Octokit } from '@octokit/rest';
 import { retrying } from './retry.ts';
 
-export const ORG = 'Pursuit-Amsterdam';
+export const ORG = 'integrators-ai';
 
 function token(): string {
     const fromEnv = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;

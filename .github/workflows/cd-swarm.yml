@@ -105,7 +105,7 @@ on:
         type: string
         default: "."
       database:
-        description: "none | postgres | supabase, for images that need one to start in the smoke test"
+        description: "none | postgres, for images that need one to start in the smoke test"
         required: false
         type: string
         default: "none"
@@ -207,7 +207,7 @@ jobs:
       # passed there fails here.
       - name: Services (database, redis, 1Password build args)
         id: services
-        uses: Pursuit-Amsterdam/workflows/.github/actions/setup-services@v2
+        uses: integrators-ai/workflows/.github/actions/setup-services@v2
         with:
           database: ${{ inputs.database }}
           redis: ${{ inputs.redis }}
@@ -218,7 +218,7 @@ jobs:
 
       - name: Version
         id: version
-        uses: Pursuit-Amsterdam/workflows/.github/actions/setup-version@v2
+        uses: integrators-ai/workflows/.github/actions/setup-version@v2
         with:
           version: $(git describe --tags --abbrev=0 --always)
           environment: ${{ inputs.environment }}
@@ -252,7 +252,7 @@ jobs:
 
       - name: Setup Node.js and pnpm
         if: inputs.codegen != ''
-        uses: Pursuit-Amsterdam/workflows/.github/actions/setup-node-pnpm@v2
+        uses: integrators-ai/workflows/.github/actions/setup-node-pnpm@v2
         with:
           node-version: ${{ steps.node.outputs.version }}
           node-auth-token: ${{ inputs.use-custom-token && secrets.CUSTOM_GITHUB_TOKEN || secrets.GITHUB_TOKEN }}
@@ -260,7 +260,7 @@ jobs:
 
       - name: Code generation and its checks
         if: inputs.codegen != '' || inputs.codegen-check != ''
-        uses: Pursuit-Amsterdam/workflows/.github/actions/run-codegen@v2
+        uses: integrators-ai/workflows/.github/actions/run-codegen@v2
         with:
           codegen: ${{ inputs.codegen }}
           codegen-check: ${{ inputs.codegen-check }}
@@ -304,7 +304,7 @@ jobs:
       # about to be pushed. Does nothing when the entry has no health-path,
       # smoke or exec.
       - name: Smoke test before push
-        uses: Pursuit-Amsterdam/workflows/.github/actions/run-image-smoke@v2
+        uses: integrators-ai/workflows/.github/actions/run-image-smoke@v2
         with:
           image: ${{ matrix.image.name }}:${{ steps.tag.outputs.version }}
           config: ${{ toJSON(matrix.image) }}
@@ -397,7 +397,7 @@ jobs:
           echo "stack-name=${STACK_NAME:-${GITHUB_REPOSITORY#*/}-$ENVIRONMENT}" >> "$GITHUB_OUTPUT"
 
       - name: Services (secrets for the stack)
-        uses: Pursuit-Amsterdam/workflows/.github/actions/setup-services@v2
+        uses: integrators-ai/workflows/.github/actions/setup-services@v2
         with:
           onepassword-vault: ${{ inputs.onepassword-vault || vars.OP_VAULT }}
           onepassword-item: ${{ inputs.onepassword-item || vars.OP_ITEM }}
@@ -405,7 +405,7 @@ jobs:
 
       - name: Version
         id: version
-        uses: Pursuit-Amsterdam/workflows/.github/actions/setup-version@v2
+        uses: integrators-ai/workflows/.github/actions/setup-version@v2
         with:
           version: $(git describe --tags --abbrev=0 --always)
           environment: ${{ inputs.environment }}
@@ -428,7 +428,7 @@ jobs:
       # Each step fails the job before the next one starts. Existing deploy-swarm
       # inputs keep their names; pre-deploy, environment and version are new.
       - name: Deploy the stack
-        uses: Pursuit-Amsterdam/workflows/.github/actions/deploy-swarm@v2
+        uses: integrators-ai/workflows/.github/actions/deploy-swarm@v2
         with:
           ssh-host: ${{ env.SSH_HOST }}
           ssh-user: ${{ env.SSH_USER }}

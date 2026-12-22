@@ -20,7 +20,7 @@ function push(outcomes: string) {
             DOCKER_LOG: docker,
             SLEEP_LOG: sleep,
             FAKE_PUSH: outcomes,
-            IMAGE: 'ghcr.io/pursuit-amsterdam/web',
+            IMAGE: 'ghcr.io/integrators-ai/web',
             VERSION: 'v1.2.3',
             SHA_TAG: 'sha-0123456789ab',
             ATTEMPTS: '3',
@@ -37,7 +37,7 @@ const badGateway = 'received unexpected HTTP status: 502 Bad Gateway';
 test('both tags are pushed once when the registry is fine', () => {
     const r = push('ok');
     assert.equal(r.code, 0, r.output);
-    assert.deepEqual(r.pushes, ['push ghcr.io/pursuit-amsterdam/web:v1.2.3', 'push ghcr.io/pursuit-amsterdam/web:sha-0123456789ab']);
+    assert.deepEqual(r.pushes, ['push ghcr.io/integrators-ai/web:v1.2.3', 'push ghcr.io/integrators-ai/web:sha-0123456789ab']);
     assert.deepEqual(r.sleeps, []);
     assert.doesNotMatch(r.output, /::warning::/);
 });
@@ -48,8 +48,8 @@ test('an unknown blob is retried; a retry that succeeds passes with a warning', 
     assert.equal(r.pushes.length, 3, 'version twice, sha once');
     assert.deepEqual(r.sleeps, ['15']);
     assert.match(r.output, /unknown blob/, 'the error of the failed attempt is logged');
-    assert.match(r.output, /Attempt 1 of 3 to push ghcr\.io\/pursuit-amsterdam\/web:v1\.2\.3 failed/);
-    assert.match(r.output, /::warning::docker push ghcr\.io\/pursuit-amsterdam\/web:v1\.2\.3 succeeded on attempt 2 of 3/);
+    assert.match(r.output, /Attempt 1 of 3 to push ghcr\.io\/integrators-ai\/web:v1\.2\.3 failed/);
+    assert.match(r.output, /::warning::docker push ghcr\.io\/integrators-ai\/web:v1\.2\.3 succeeded on attempt 2 of 3/);
 });
 
 test('three registry errors in a row fail after three attempts, with a growing backoff', () => {
@@ -84,7 +84,7 @@ for (const [name, error] of [
     ['denied', 'denied: permission_denied: write_package'],
     ['403', 'received unexpected HTTP status: 403 Forbidden'],
     ['an auth error that also mentions a timeout', 'unauthorized: authentication required (timeout while refreshing token)'],
-    ['no such image', 'An image does not exist locally with the tag: ghcr.io/pursuit-amsterdam/web'],
+    ['no such image', 'An image does not exist locally with the tag: ghcr.io/integrators-ai/web'],
     ['an unknown error', 'something nobody has seen before'],
 ]) {
     test(`not retried: ${name}`, () => {

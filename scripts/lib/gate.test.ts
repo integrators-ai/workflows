@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { gateBranchTargets } from './gate.ts';
 import { parseWorkflow } from './workflow.ts';
 
-const W = 'Pursuit-Amsterdam/workflows/.github/workflows';
+const W = 'integrators-ai/workflows/.github/workflows';
 
 const cd = (withBlock: string) =>
     parseWorkflow(
@@ -17,7 +17,7 @@ jobs:
 ${withBlock}
     deploy:
         needs: gate
-        uses: ${W}/cd-vercel.yml@v2
+        uses: ${W}/cd-swarm.yml@v2
         with:
             environment: \${{ needs.gate.outputs.target }}
 `,

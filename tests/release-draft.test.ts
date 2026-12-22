@@ -19,7 +19,7 @@ function draft(version: string, env: Record<string, string> = {}) {
     const work = join(dir, 'work');
     const [log, out, summary] = ['log', 'out', 'summary'].map((f) => join(dir, f));
     mkdirSync(join(work, 'pkg'), { recursive: true });
-    writeFileSync(join(work, 'pkg', 'package.json'), `{"name":"@pursuit-amsterdam/x","version":${version}}\n`);
+    writeFileSync(join(work, 'pkg', 'package.json'), `{"name":"@integrators-ai/x","version":${version}}\n`);
     for (const f of [log, out, summary]) writeFileSync(f, '');
     const r = bash(script(workflow, 'draft'), {
         bin,

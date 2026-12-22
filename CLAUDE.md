@@ -4,22 +4,21 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-A library of **reusable GitHub Actions composite actions and reusable workflows** for Pursuit-Amsterdam projects. Nothing here runs standalone — other repos consume it by pinning refs like `Pursuit-Amsterdam/workflows/.github/workflows/web-ci.yml@main` or `.../actions/setup-node-pnpm@main`. There is no application, no build, no package to install. The artifacts are the YAML files in `.github/`.
+A library of **reusable GitHub Actions composite actions and reusable workflows** for integrators-ai projects. Nothing here runs standalone — other repos consume it by pinning refs like `integrators-ai/workflows/.github/workflows/ci.yml@v2` or `.../actions/setup-node-pnpm@v2`. There is no application, no build, no package to install. The artifacts are the YAML files in `.github/`.
 
 Consumer-facing usage (every input/output, examples) lives in `README.md` — keep it in sync when you change an action/workflow interface.
 
 ## Layout
 
-- `.github/actions/<name>/action.yml` — composite actions, single responsibility each (changed-paths, setup-node-pnpm, setup-python, setup-onepassword, setup-services, setup-supabase, setup-version, run-codegen, run-translations, run-docker-build-push, run-image-smoke, deploy-vercel, deploy-swarm).
-- `.github/workflows/<name>.yml` — `workflow_call` reusable workflows that compose those actions (ci, ci-images, check-pr, cd-gate, cd-vercel, cd-swarm, cd-supabase, cd-pages, cd-packages, release-draft, release-assets). `self-ci.yml` is this repo's own CI.
-- The v1 workflows and actions (web-ci, backend-ci, web-cd, vm-cd, storybook-cd, …) live only on `main`; v1 consumers pin `@main`.
+- `.github/actions/<name>/action.yml` — composite actions, single responsibility each (changed-paths, setup-node-pnpm, setup-python, setup-onepassword, setup-services, setup-version, run-codegen, run-docker-build-push, run-image-smoke, deploy-swarm).
+- `.github/workflows/<name>.yml` — `workflow_call` reusable workflows that compose those actions (ci, ci-images, check-pr, cd-gate, cd-swarm, cd-pages, cd-packages, release-draft, release-assets). `self-ci.yml` is this repo's own CI.
 
 Dependency direction: **workflows → composite actions → third-party actions**. Logic lives in the composite actions; workflows wire inputs/secrets and gate ordering (quality checks before deploy).
 
 ## Conventions that aren't obvious
 
 - **Runner**: jobs use `blacksmith-4vcpu-ubuntu-2404` (a Blacksmith self-hosted runner), not `ubuntu-latest`. Match the surrounding file.
-- **Secrets flow through 1Password**, not raw GH secrets. `setup-onepassword` pulls a vault item, masks the secret fields (`::add-mask::`, escaped, a multiline value line by line), writes every field to `$GITHUB_ENV` (multiline-safe via heredoc), and can additionally emit a NUL-delimited Vercel `--env` args file. Secret = every 1Password type except the plain ones (`STRING URL EMAIL PHONE DATE MONTH_YEAR MENU`); plain fields stay unmasked on purpose, because a masked short value (`WORKER_REPLICAS=3`) is redacted from every log line. Keep secret types masked when editing, and change that type list in both places: the action and `state()` in `scripts/lib/vaults.ts`.
+- **Secrets flow through 1Password**, not raw GH secrets. `setup-onepassword` pulls a vault item, masks the secret fields (`::add-mask::`, escaped, a multiline value line by line), writes every field to `$GITHUB_ENV` (multiline-safe via heredoc), and can additionally emit the plain fields as Docker build args. Secret = every 1Password type except the plain ones (`STRING URL EMAIL PHONE DATE MONTH_YEAR MENU`); plain fields stay unmasked on purpose, because a masked short value (`WORKER_REPLICAS=3`) is redacted from every log line. Keep secret types masked when editing, and change that type list in both places: the action and `state()` in `scripts/lib/vaults.ts`.
 - **`check-pr.sh` is a local mirror of the inline script in `check-pr.yml`.** Edit both together — `check-pr.sh` reads `HEAD`/`BASE`/`HAS_DEVELOP` from env, with defaults on its first three lines, so you can run it locally: `HEAD=feature/x BASE=v2 HAS_DEVELOP=false pnpm pr:check`. `tests/check-pr.test.ts` runs one table of head → base cases through both, so they cannot drift; add a case for every rule you touch.
 
 ## Branch & merge model (enforced by check-pr, and used in this repo)
@@ -30,10 +29,9 @@ Merge rules: `feature/*` `dependabot/*` `module-develop/*` `main` → `develop`;
 
 ## Working on `v2`
 
-- `v2` is the branch under development (see `docs/v2/`). Branch `feature/<topic>` from `v2` and open a PR to `v2`; `check-pr` allows `feature/*` and `hotfix/*` into `v*`.
-- **A PR to `v2` needs a senior developer** (`@Pursuit-Amsterdam/senior-developers`, admin on the repo): a senior may merge their own PR (the ruleset on `v*` requires one review and lets repo admins bypass it on pull requests only); everyone else asks a senior for the review. That is an agreement: there is no CODEOWNERS (Task 32), so GitHub counts an approval from anyone with write. A green `pipeline` check is required for everyone. A merge to `v2` runs in every repo that calls these workflows.
-- Tools you need locally: Node from `.nvmrc` (26; `nvm use`), `pnpm` (Node 25+ no longer ships corepack: install it once with `npm i -g pnpm` under that Node, or `brew install pnpm`; pnpm then switches to the version in `packageManager` itself), `actionlint`, `shellcheck`, and the GitHub CLI `gh` (logged in with access to the org) for the consumer scripts. On macOS: `brew install actionlint shellcheck gh`. Run `pnpm install` once: `typecheck` needs it for the scripts.
-- The consumer scripts (`pnpm consumer:audit`, `consumer:setup`, `consumer:migrate`, and `vault:review`) are TypeScript in `scripts/<name>.ts`, run directly by Node (no build step); shared code lives in `scripts/lib/`. Node only strips types, so no enums or namespaces (`erasableSyntaxOnly`). They use the local `gh` login, or `GH_TOKEN`. `check-pr.sh` stays bash. All tests use `node:test`: the scripts' tests next to the code (`scripts/lib/*.test.ts`), the tests of the actions and workflows in `tests/` (they pull a step's `run:` out of the YAML and run it with bash against the fake CLIs in `tests/fakes/<suite>/`).
+- `v2` is the branch under development. Branch `feature/<topic>` from `v2` and open a PR to `v2`; `check-pr` allows `feature/*` and `hotfix/*` into `v*`. A green `pipeline` check is required. A merge to `v2` runs in every repo that calls these workflows.
+- Tools you need locally: Node from `.nvmrc` (26; `nvm use`), `pnpm` (Node 25+ no longer ships corepack: install it once with `npm i -g pnpm` under that Node, or `brew install pnpm`; pnpm then switches to the version in `packageManager` itself), `actionlint`, `shellcheck`, and the GitHub CLI `gh` (logged in with access to the org) for `vault:review`. On macOS: `brew install actionlint shellcheck gh`. Run `pnpm install` once: `typecheck` needs it for the scripts.
+- The scripts (`pnpm vault:review`) are TypeScript in `scripts/<name>.ts`, run directly by Node (no build step); shared code lives in `scripts/lib/`. Node only strips types, so no enums or namespaces (`erasableSyntaxOnly`). They use the local `gh` login, or `GH_TOKEN`. `check-pr.sh` stays bash. All tests use `node:test`: the scripts' tests next to the code (`scripts/lib/*.test.ts`), the tests of the actions and workflows in `tests/` (they pull a step's `run:` out of the YAML and run it with bash against the fake CLIs in `tests/fakes/<suite>/`).
 - `pnpm check` (`lint`, `typecheck`, `test`) is exactly what CI runs; run it before you push. Script names follow `<area>:<action>`.
 
 ## Testing changes

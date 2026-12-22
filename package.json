@@ -1,7 +1,7 @@
 {
-  "name": "@pursuit-amsterdam/workflows",
+  "name": "@integrators-ai/workflows",
   "private": true,
-  "description": "Reusable GitHub Actions workflows and composite actions. The scripts below are what CI and people run; see docs/v2.",
+  "description": "Reusable GitHub Actions workflows and composite actions. The scripts below are what CI and people run.",
   "type": "module",
   "packageManager": "pnpm@11.28.5",
   "scripts": {
@@ -9,9 +9,6 @@
     "typecheck": "tsc",
     "test": "node --test 'scripts/lib/*.test.ts' 'tests/*.test.ts'",
     "check": "pnpm lint && pnpm typecheck && pnpm test",
-    "consumer:audit": "node scripts/audit-consumers.ts",
-    "consumer:migrate": "node scripts/migrate-consumer.ts",
-    "consumer:setup": "node scripts/setup-consumer.ts",
     "pr:check": "bash check-pr.sh",
     "vault:review": "node scripts/review-vaults.ts"
   },

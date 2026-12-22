@@ -25,6 +25,6 @@ test('workflowBranchFinding: nothing when the workflows come from the default br
 test('workflowBranchFinding: workflows only on develop cannot start CD', () => {
     assert.equal(
         workflowBranchFinding('main', 'develop'),
-        'only develop has workflows that call Pursuit-Amsterdam/workflows, main has none: workflow_run, workflow_dispatch and schedule only start workflows on main, so CD never starts; merge .github/ into main',
+        'only develop has workflows that call integrators-ai/workflows, main has none: workflow_run, workflow_dispatch and schedule only start workflows on main, so CD never starts; merge .github/ into main',
     );
 });

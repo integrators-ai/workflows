@@ -7,9 +7,9 @@ name: "CI"
 #               Versions come from the repo (.nvmrc, .python-version, package.json), else 22.x / 3.12.
 #   checks    - required list of script names. With a turbo.json they run through turbo
 #               (only affected packages on pull requests); otherwise `pnpm run`, in order.
-#   services  - database, Redis, 1Password, translations CMS.
+#   services  - database, Redis, 1Password.
 # A requested check the repo does not define fails the job: nothing checked is never green.
-# Supersedes web-ci.yml, backend-ci.yml and fullstack-ci.yml. Developed on the v2 branch; every internal ref pins @v2.
+# Developed on the v2 branch; every internal ref pins @v2.
 
 on:
   workflow_call:
@@ -38,10 +38,8 @@ on:
       # ── services ────────────────────────────────────────────────────────
       database:
         description: >
-          none | postgres | supabase. Which database to boot before the checks. Both
-          export DATABASE_URL (and supabase also SUPABASE_URL / SUPABASE_ANON_KEY /
-          SUPABASE_SERVICE_ROLE_KEY). When `dbtest` is the only check, supabase is
-          skipped entirely if nothing under supabase/ changed.
+          none | postgres. Which database to boot before the checks; postgres
+          exports DATABASE_URL.
         required: false
         type: string
         default: "none"
@@ -61,10 +59,6 @@ on:
         required: false
         type: string
         default: "postgres"
-      supabase-seed:
-        required: false
-        type: boolean
-        default: false
       redis:
         description: "Start Redis for tests that need one; exports REDIS_URL"
         required: false
@@ -80,26 +74,10 @@ on:
         type: string
         default: ""
 
-      # ── translations CMS ─────────────────────────────────────────────────
-      tms-sync-branch:
-        description: "Branch whose pushes sync translation keys to the CMS (e.g. develop). Empty = no sync. Runs as a job in the staging environment, with TMS_URL / TMS_API_KEY from its OP_VAULT / OP_ITEM (or the TMS_* secrets)."
-        required: false
-        type: string
-        default: ""
-      tms-working-directory:
-        description: "Directory the translations CLI runs in. Empty = working-directory."
-        required: false
-        type: string
-        default: ""
-
     secrets:
       OP_SERVICE_ACCOUNT_TOKEN:
         required: false
       CUSTOM_GITHUB_TOKEN:
-        required: false
-      TMS_URL:
-        required: false
-      TMS_API_KEY:
         required: false
 
 jobs:
@@ -142,15 +120,14 @@ jobs:
           CHECKS: ${{ inputs.checks }}
         run: |
           set -euo pipefail
-          case "$DATABASE" in none|postgres|supabase) ;; *)
-            echo "::error::database must be none, postgres or supabase (got '$DATABASE')"; exit 1;; esac
+          case "$DATABASE" in none|postgres) ;; *)
+            echo "::error::database must be none or postgres (got '$DATABASE')"; exit 1;; esac
           # One line, single spaces: `checks: |` over several lines must not drop
-          # every check after the first, and `dbtest` alone must still match.
+          # every check after the first.
           checks=$(tr -s '[:space:]' ' ' <<<"$CHECKS" | sed 's/^ //; s/ $//')
           [ -n "$checks" ] || { echo "::error::checks is empty: this job would pass without running anything."; exit 1; }
           {
             echo "checks=$checks"
-            echo "only-dbtest=$([ "$checks" = dbtest ] && echo true || echo false)"
             echo "turbo=$([ -f turbo.json ] && echo true || echo false)"
             echo "node-version=$(cat .nvmrc 2>/dev/null || echo 22.x)"
           } >> "$GITHUB_OUTPUT"
@@ -170,14 +147,11 @@ jobs:
 
       - name: Services (database, redis, secrets)
         id: services
-        uses: Pursuit-Amsterdam/workflows/.github/actions/setup-services@v2
+        uses: integrators-ai/workflows/.github/actions/setup-services@v2
         with:
           working-directory: ${{ inputs.working-directory }}
           database: ${{ inputs.database }}
           redis: ${{ inputs.redis }}
-          supabase-seed: ${{ inputs.supabase-seed }}
-          # When dbtest is the only check, the stack only serves it: skip it when supabase/ is untouched.
-          supabase-skip-unchanged: ${{ steps.repo.outputs.only-dbtest }}
           postgres-image: ${{ inputs.postgres-image }}
           postgres-user: ${{ inputs.postgres-user }}
           postgres-password: ${{ inputs.postgres-password }}
@@ -189,7 +163,7 @@ jobs:
       # working-directory: pnpm reads packageManager from the package.json it runs
       # next to, so a Python repo with only backend/package.json needs it.
       - name: Setup Node.js and pnpm
-        uses: Pursuit-Amsterdam/workflows/.github/actions/setup-node-pnpm@v2
+        uses: integrators-ai/workflows/.github/actions/setup-node-pnpm@v2
         with:
           node-version: ${{ steps.repo.outputs.node-version }}
           node-auth-token: ${{ inputs.use-custom-token && secrets.CUSTOM_GITHUB_TOKEN || secrets.GITHUB_TOKEN }}
@@ -197,7 +171,7 @@ jobs:
 
       - name: Setup Python (uv)
         if: steps.repo.outputs.python == 'true'
-        uses: Pursuit-Amsterdam/workflows/.github/actions/setup-python@v2
+        uses: integrators-ai/workflows/.github/actions/setup-python@v2
         with:
           python-version: ${{ steps.repo.outputs.python-version }}
           working-directory: ${{ inputs.working-directory }}/${{ steps.repo.outputs.python-dir }}
@@ -273,7 +247,6 @@ jobs:
       # One step for every repo shape. A check the repo does not define fails
       # with its name: nothing checked is never green.
       - name: Run checks
-        if: ${{ !(inputs.database == 'supabase' && steps.repo.outputs.only-dbtest == 'true' && steps.services.outputs.supabase-started != 'true') }}
         env:
           CHECKS: ${{ steps.repo.outputs.checks }}
           TURBO: ${{ steps.repo.outputs.turbo }}
@@ -332,55 +305,3 @@ jobs:
               echo "::endgroup::"
             done
           fi
-
-  # Keys reach the CMS from here, not from a developer's machine: `sync` scans
-  # the merged codebase, adds new keys, prunes keys nothing references any
-  # more, and leaves existing copy untouched. Only on a push to tms-sync-branch:
-  # a feature branch would register keys from work that may never merge, and
-  # pruning against it would delete keys the rest still uses. After `pipeline`:
-  # a codebase that does not pass its checks is no source of truth for what to
-  # delete.
-  # A job of its own in `staging`: the CMS key sits behind that environment's
-  # branch rules, out of reach of every pull request run in `integration`.
-  # continue-on-error: a CMS that is down must not block the deploy that the
-  # end of this run starts (CD needs CI green); the failed job stays visible.
-  tms-sync:
-    needs: pipeline
-    if: inputs.tms-sync-branch != '' && github.event_name == 'push' && github.ref_name == inputs.tms-sync-branch
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    timeout-minutes: 15
-    environment: staging
-    continue-on-error: true
-    defaults:
-      run:
-        working-directory: ${{ inputs.working-directory }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Read the Node version from the repo
-        id: node
-        run: echo "version=$(cat .nvmrc 2>/dev/null || echo 22.x)" >> "$GITHUB_OUTPUT"
-
-      - name: Setup Node.js and pnpm
-        uses: Pursuit-Amsterdam/workflows/.github/actions/setup-node-pnpm@v2
-        with:
-          node-version: ${{ steps.node.outputs.version }}
-          node-auth-token: ${{ inputs.use-custom-token && secrets.CUSTOM_GITHUB_TOKEN || secrets.GITHUB_TOKEN }}
-          working-directory: ${{ inputs.working-directory }}
-
-      # TMS_URL / TMS_API_KEY from staging's 1Password item, as the deploy uses.
-      - name: Services (secrets)
-        uses: Pursuit-Amsterdam/workflows/.github/actions/setup-services@v2
-        with:
-          onepassword-vault: ${{ vars.OP_VAULT }}
-          onepassword-item: ${{ vars.OP_ITEM }}
-          onepassword-token: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
-
-      - name: Sync translation keys to the CMS
-        uses: Pursuit-Amsterdam/workflows/.github/actions/run-translations@v2
-        with:
-          command: sync
-          working-directory: ${{ inputs.tms-working-directory || inputs.working-directory }}
-          tms-url: ${{ secrets.TMS_URL }}
-          tms-api-key: ${{ secrets.TMS_API_KEY }}

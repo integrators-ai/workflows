@@ -10,14 +10,6 @@ inputs:
   item-name:
     description: '1Password item name'
     required: true
-  export-for-vercel:
-    description: 'Export secrets in Vercel CLI deployment format'
-    required: false
-    default: 'false'
-  vercel-env-file:
-    description: 'Path to save Vercel environment arguments'
-    required: false
-    default: 'vercel_env_args.bin'
   export-build-args:
     description: 'Emit a space-separated key=value list of the plain (non-secret) fields, for use as Docker build args'
     required: false
@@ -46,9 +38,7 @@ runs:
         OP_SERVICE_ACCOUNT_TOKEN: ${{ inputs.service-account-token }}
         OP_VAULT_NAME: ${{ inputs.vault-name }}
         OP_ITEM_NAME: ${{ inputs.item-name }}
-        EXPORT_FOR_VERCEL: ${{ inputs.export-for-vercel }}
         EXPORT_BUILD_ARGS: ${{ inputs.export-build-args }}
-        VERCEL_ENV_FILE: ${{ inputs.vercel-env-file }}
       run: |
         set -euo pipefail
 
@@ -84,10 +74,6 @@ runs:
         # would end the block early. Robustness, not a security boundary: who
         # can edit the item can add any variable anyway.
         eof="OP_EOF_$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
-
-        if [[ "${EXPORT_FOR_VERCEL}" == "true" ]]; then
-          : > "${VERCEL_ENV_FILE}"
-        fi
 
         if [[ "${EXPORT_BUILD_ARGS}" == "true" ]]; then
           build_args_array=()
@@ -134,11 +120,6 @@ runs:
 
           printf '%s<<%s\n%s\n%s\n' "$name" "$eof" "$value" "$eof" >> "$GITHUB_ENV"
 
-          # Vercel export
-          if [[ "${EXPORT_FOR_VERCEL}" == "true" ]]; then
-            printf '%s\0' --env "${name}=${value}" >> "${VERCEL_ENV_FILE}"
-          fi
-
           # Build args: plain fields only — never bake secrets into an image.
           # The list is one line, so a multiline field cannot be one.
           if [[ "${EXPORT_BUILD_ARGS}" == "true" && "$secret" == false ]]; then
@@ -151,11 +132,6 @@ runs:
         done
 
         echo "Successfully exported secrets."
-
-        if [[ "${EXPORT_FOR_VERCEL}" == "true" ]]; then
-          echo "VERCEL_ENV_ARGS_BIN=$PWD/${VERCEL_ENV_FILE}" >> "$GITHUB_ENV"
-          echo "Vercel environment file prepared: ${VERCEL_ENV_FILE}"
-        fi
 
         if [[ "${EXPORT_BUILD_ARGS}" == "true" ]]; then
           echo "build_args=${build_args_array[*]}" >> "$GITHUB_OUTPUT"

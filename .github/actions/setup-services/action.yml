@@ -1,14 +1,14 @@
 name: "Services"
 description: >
-  Side services a job may need before any check or build: a database (plain
-  Postgres container or the Supabase local stack), Redis, and secrets from
-  1Password. Opt-in by value, not by flag: `database: postgres|supabase` boots
-  that database and exports DATABASE_URL, `redis: true` exports REDIS_URL, a
-  non-empty `onepassword-item` loads the vault item. Never runs a check.
+  Side services a job may need before any check or build: a Postgres database,
+  Redis, and secrets from 1Password. Opt-in by value, not by flag:
+  `database: postgres` boots Postgres and exports DATABASE_URL, `redis: true`
+  exports REDIS_URL, a non-empty `onepassword-item` loads the vault item.
+  Never runs a check.
   Shared by ci.yml, ci-images.yml and every cd-*.yml (the 1Password half).
 inputs:
   database:
-    description: "none | postgres | supabase"
+    description: "none | postgres"
     required: false
     default: "none"
   redis:
@@ -19,17 +19,9 @@ inputs:
     required: false
     default: "redis:8-alpine"
   working-directory:
-    description: "Directory holding package.json and supabase/ for database: supabase. A caller job's defaults.run.working-directory does NOT reach inside a composite action."
+    description: "Directory holding package.json. A caller job's defaults.run.working-directory does NOT reach inside a composite action."
     required: false
     default: "."
-  supabase-seed:
-    description: "Keep supabase/seed.sql when starting the stack"
-    required: false
-    default: "false"
-  supabase-skip-unchanged:
-    description: "Skip starting the Supabase stack when nothing under supabase/ changed since the base commit"
-    required: false
-    default: "false"
   postgres-image:
     required: false
     default: "postgres:18-alpine"
@@ -54,10 +46,6 @@ inputs:
     description: "OP_SERVICE_ACCOUNT_TOKEN. Required when onepassword-item is set."
     required: false
     default: ""
-  onepassword-export-for-vercel:
-    description: "Also write the Vercel --env args file (cd-vercel)"
-    required: false
-    default: "false"
   onepassword-export-build-args:
     description: "Also emit the plain (non-secret) fields as Docker build args (cd-swarm)"
     required: false
@@ -65,11 +53,8 @@ inputs:
 
 outputs:
   database-url:
-    description: "Connection URL of whichever database was started; also exported as DATABASE_URL"
-    value: ${{ steps.postgres.outputs.database-url || steps.supabase.outputs.db-url }}
-  supabase-started:
-    description: "'true' when the Supabase stack is up (false when skipped as unchanged or not requested)"
-    value: ${{ steps.supabase.outputs.started || 'false' }}
+    description: "Connection URL of the database that was started; also exported as DATABASE_URL"
+    value: ${{ steps.postgres.outputs.database-url }}
   build-args:
     description: "Non-concealed 1Password fields as KEY=value, one per line, when onepassword-export-build-args is true"
     value: ${{ steps.build-args.outputs.value }}
@@ -89,8 +74,8 @@ runs:
         OP_TOKEN: ${{ inputs.onepassword-token }}
       run: |
         set -euo pipefail
-        case "$DATABASE" in none|postgres|supabase) ;; *)
-          echo "::error::database must be none, postgres or supabase (got '$DATABASE')"; exit 1;; esac
+        case "$DATABASE" in none|postgres) ;; *)
+          echo "::error::database must be none or postgres (got '$DATABASE')"; exit 1;; esac
         case "$REDIS" in true|false) ;; *)
           echo "::error::redis must be true or false (got '$REDIS')"; exit 1;; esac
         if [ -n "$OP_ITEM" ] && { [ -z "$OP_VAULT" ] || [ -z "$OP_TOKEN" ]; }; then
@@ -142,27 +127,14 @@ runs:
         done
         echo "::error::Redis failed to become ready"; docker logs ci-redis >&2 || true; exit 1
 
-    # The service half of the old run-supabase-test: change detection, CLI,
-    # `supabase start`, seed handling, URLs and keys. The pgTAP run is a script
-    # in the repo (`dbtest`), not part of this action.
-    - name: Start Supabase local stack
-      id: supabase
-      if: inputs.database == 'supabase'
-      uses: Pursuit-Amsterdam/workflows/.github/actions/setup-supabase@v2
-      with:
-        working-directory: ${{ inputs.working-directory }}
-        seed: ${{ inputs.supabase-seed }}
-        skip-if-no-changes: ${{ inputs.supabase-skip-unchanged }}
-
     - name: Load 1Password secrets
       id: onepassword
       if: inputs.onepassword-item != ''
-      uses: Pursuit-Amsterdam/workflows/.github/actions/setup-onepassword@v2
+      uses: integrators-ai/workflows/.github/actions/setup-onepassword@v2
       with:
         service-account-token: ${{ inputs.onepassword-token }}
         vault-name: ${{ inputs.onepassword-vault }}
         item-name: ${{ inputs.onepassword-item }}
-        export-for-vercel: ${{ inputs.onepassword-export-for-vercel }}
         export-build-args: ${{ inputs.onepassword-export-build-args }}
 
     # setup-onepassword joins the pairs with spaces; build-push-action reads one

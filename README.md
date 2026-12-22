@@ -1,23 +1,10 @@
-# Pursuit-Amsterdam/workflows
+# integrators-ai/workflows
 
-Gedeelde GitHub Actions-workflows en composite actions voor de repo's van Pursuit-Amsterdam. Niets hier draait op zichzelf: je repo roept een workflow aan met `@v2`, en de logica staat hier.
+Gedeelde GitHub Actions-workflows en composite actions voor de repo's van integrators-ai. Niets hier draait op zichzelf: je repo roept een workflow aan met `@v2`, en de logica staat hier.
 
-- **v2** is de branch `v2`. Nieuwe en gemigreerde repo's pinnen `@v2`.
-- **v1** staat alleen op `main` (`web-ci`, `web-cd`, `vm-cd` en de rest). Repo's die nog op v1 draaien, pinnen `@main` en merken niets van `v2`. Hun uitleg staat in de [README op `main`](https://github.com/Pursuit-Amsterdam/workflows/blob/main/README.md).
+Repo's pinnen `@v2`.
 
-Waarom v2 zo in elkaar zit, staat in [docs/v2](docs/v2/README.md). Hoe ver elke repo is, staat in [voortgang](docs/v2/voortgang.md).
-
-## Een repo op v2
-
-Een repo krijgt drie aanroepende workflows en een vaste inrichting van GitHub. Welke weg je neemt, hangt af van waar je begint.
-
-| Je begint met | Doe dit |
-| --- | --- |
-| Een nieuw Next.js-project op Vercel | Begin vanaf [template-nextjs-vercel](https://github.com/Pursuit-Amsterdam/template-nextjs-vercel): de workflows staan er al in. |
-| Een bestaande repo op v1 | `pnpm consumer:migrate -- <repo>` herschrijft de workflows en opent draft-PR's. |
-| Elke repo, na de merge | `pnpm consumer:setup -- <repo> --apply` zet environments, rulesets en de tag-ruleset goed. |
-
-Wat een repo nodig heeft, van branchregels tot secrets per environment, staat in de [standaardinrichting](docs/v2/naslag/standaardinrichting.md).
+## Een repo aansluiten
 
 ### De drie bestanden
 
@@ -35,7 +22,7 @@ permissions:
     contents: read
 jobs:
     run-ci:
-        uses: Pursuit-Amsterdam/workflows/.github/workflows/ci.yml@v2
+        uses: integrators-ai/workflows/.github/workflows/ci.yml@v2
         with:
             checks: lint typecheck test build
             use-custom-token: true
@@ -60,17 +47,19 @@ permissions:
 jobs:
     gate:
         if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
-        uses: Pursuit-Amsterdam/workflows/.github/workflows/cd-gate.yml@v2
+        uses: integrators-ai/workflows/.github/workflows/cd-gate.yml@v2
         with:
             branch-targets: develop=staging
     deploy:
         needs: gate
         if: needs.gate.outputs.proceed == 'true'
-        uses: Pursuit-Amsterdam/workflows/.github/workflows/cd-vercel.yml@v2
+        permissions:
+            contents: read
+            packages: write
+        uses: integrators-ai/workflows/.github/workflows/cd-swarm.yml@v2
         with:
             environment: ${{ needs.gate.outputs.target }}
             ref: ${{ needs.gate.outputs.sha }}
-            health-path: /
         secrets: inherit
 ```
 
@@ -85,10 +74,8 @@ permissions:
     contents: read
 jobs:
     run-check-pr:
-        uses: Pursuit-Amsterdam/workflows/.github/workflows/check-pr.yml@v2
+        uses: integrators-ai/workflows/.github/workflows/check-pr.yml@v2
 ```
-
-Meer voorbeelden, ook voor Swarm, Supabase en pakketten, staan in de [migratievoorbeelden](docs/v2/naslag/migratievoorbeelden.md).
 
 ## Workflows
 
@@ -96,13 +83,11 @@ Elke workflow is een `workflow_call`. Alle inputs, met hun standaardwaarde en ui
 
 | Workflow | Wat het doet |
 | --- | --- |
-| [ci.yml](.github/workflows/ci.yml) | De CI van elke repo: Node en pnpm, Python als er een `pyproject.toml` is, en de scripts uit `checks`. Optioneel een database, Redis, Playwright-browsers, 1Password of het vertalingen-CMS. |
+| [ci.yml](.github/workflows/ci.yml) | De CI van elke repo: Node en pnpm, Python als er een `pyproject.toml` is, en de scripts uit `checks`. Optioneel Postgres, Redis, Playwright-browsers of 1Password. |
 | [ci-images.yml](.github/workflows/ci-images.yml) | Voor Swarm-projecten op een PR: kloppen de stackbestanden, en bouwt en start elk eigen image. |
 | [check-pr.yml](.github/workflows/check-pr.yml) | De branch- en mergeregels. |
 | [cd-gate.yml](.github/workflows/cd-gate.yml) | Beslist of er gedeployd wordt, naar welke environment, en welke commit. Staat voor elke `cd-*`. |
-| [cd-vercel.yml](.github/workflows/cd-vercel.yml) | Deploy naar Vercel, met een typecheck van wat na CI gegenereerd is en een healthcheck na de deploy. |
 | [cd-swarm.yml](.github/workflows/cd-swarm.yml) | Bouwt de eigen images, test ze, pusht ze (met tot 3 pogingen bij een storing van de registry) en deployt een Docker Swarm-stack op een VM. |
-| [cd-supabase.yml](.github/workflows/cd-supabase.yml) | Function-secrets, migraties en edge functions naar een Supabase-project. |
 | [cd-pages.yml](.github/workflows/cd-pages.yml) | Bouwt een statische site (standaard Storybook) en publiceert hem op GitHub Pages. |
 | [cd-packages.yml](.github/workflows/cd-packages.yml) | Publiceert de npm-pakketten van een repo naar GitHub Packages bij een release. |
 | [release-draft.yml](.github/workflows/release-draft.yml) | Zet na een merge in een pakketrepo een concept-release klaar met de versie uit `package.json`. |
@@ -118,16 +103,13 @@ De workflows bestaan uit deze actions. Je kunt ze ook los aanroepen, met `@v2`.
 | --- | --- |
 | [setup-node-pnpm](.github/actions/setup-node-pnpm/action.yml) | Node en pnpm installeren, met cache. |
 | [setup-python](.github/actions/setup-python/action.yml) | uv en Python installeren en de dependencies uit de lockfile synchroniseren. |
-| [setup-services](.github/actions/setup-services/action.yml) | Postgres of Supabase, Redis en secrets uit 1Password, voordat een check of build start. |
-| [setup-supabase](.github/actions/setup-supabase/action.yml) | De lokale Supabase-stack starten en de URL's en sleutels exporteren. |
+| [setup-services](.github/actions/setup-services/action.yml) | Postgres, Redis en secrets uit 1Password, voordat een check of build start. |
 | [setup-onepassword](.github/actions/setup-onepassword/action.yml) | Een 1Password-item ophalen, de geheime velden maskeren (elk type behalve platte tekst, URL en dergelijke) en elk veld naar de environment schrijven, ook meerregelige. |
 | [changed-paths](.github/actions/changed-paths/action.yml) | Bepalen of een run een van de opgegeven paden raakt, zodat een job zichzelf kan overslaan. |
 | [setup-version](.github/actions/setup-version/action.yml) | Een versiestring berekenen en als variabele exporteren. |
 | [run-codegen](.github/actions/run-codegen/action.yml) | Het codegen-script draaien en het resultaat typechecken. |
-| [run-translations](.github/actions/run-translations/action.yml) | Een commando van de vertalingen-CLI draaien. |
 | [run-docker-build-push](.github/actions/run-docker-build-push/action.yml) | Een Docker-image bouwen en naar GitHub Container Registry pushen. |
 | [run-image-smoke](.github/actions/run-image-smoke/action.yml) | Een image starten en controleren dat het werkt. |
-| [deploy-vercel](.github/actions/deploy-vercel/action.yml) | Bouwen en deployen naar Vercel. |
 | [deploy-swarm](.github/actions/deploy-swarm/action.yml) | Een stack via SSH uitrollen op een Swarm-manager. |
 
 ### Een job alleen draaien als er iets veranderd is
@@ -153,7 +135,7 @@ jobs:
         with:
           fetch-depth: 0
       - id: e2e
-        uses: Pursuit-Amsterdam/workflows/.github/actions/changed-paths@v2
+        uses: integrators-ai/workflows/.github/actions/changed-paths@v2
         with:
           paths: |
             web/
@@ -195,18 +177,15 @@ Een repo zonder `develop` merget `feature/*` en `dependabot/*` rechtstreeks naar
 
 ## Scripts
 
-Deze scripts werken op de repo's die deze workflows gebruiken. Ze draaien met je lokale `gh`-login. Een script dat iets verandert, laat zonder `--apply` alleen zien wat het zou doen.
+Deze scripts werken op de repo's die deze workflows gebruiken. Ze draaien met je lokale `gh`-login.
 
 | Script | Wat het doet |
 | --- | --- |
-| `pnpm consumer:audit [-- <repo> …]` | Controleert elke repo tegen de standaardinrichting. Alleen lezen. |
-| `pnpm consumer:setup -- <repo> [--apply]` | Zet environments, rulesets en de tag-ruleset volgens de standaard. Een CODEOWNERS meldt het als `todo`. |
-| `pnpm consumer:migrate -- <repo> [--apply]` | Herschrijft de workflows van v1 naar v2 en opent draft-PR's. Haalt de `*`-regel en het seniorteam uit CODEOWNERS. |
 | `pnpm vault:review [-- <repo> …]` | Toont welke 1Password-velden aandacht nodig hebben. Alleen lezen, nooit een waarde. |
 
 ## Aan deze repo werken
 
-Werk aan v2 gaat via een `feature/*`-branch vanaf `v2` en een PR naar `v2`. Een merge naar `v2` draait meteen in elke repo die `@v2` gebruikt.
+Werk gaat via een `feature/*`-branch vanaf `v2` en een PR naar `v2`. Een merge naar `v2` draait meteen in elke repo die `@v2` gebruikt.
 
 Je hebt nodig: Node uit `.nvmrc` (`nvm use`), pnpm, `actionlint`, `shellcheck` en `gh`. Op macOS: `brew install pnpm actionlint shellcheck gh`. Node 26 levert geen corepack meer; pnpm kiest zelf de versie uit `packageManager`.
 
@@ -217,4 +196,4 @@ Je hebt nodig: Node uit `.nvmrc` (`nvm use`), pnpm, `actionlint`, `shellcheck` e
    - `pnpm test`: de cases van check-pr en de deploy-actions, en de tests van de scripts
 3. Eén geval van check-pr: `HEAD=feature/x BASE=v2 HAS_DEVELOP=false pnpm pr:check`.
 
-CI draait `pnpm check`. Een PR naar `v2` heeft een groene `pipeline` nodig en de review van een senior; een senior mag een eigen PR zonder review mergen.
+CI draait `pnpm check`. Een PR naar `v2` heeft een groene `pipeline` nodig.

@@ -9,19 +9,19 @@ test('onePasswordRefs: v1 inputs, v2 inputs, and vars references are skipped', (
     const v1 = parseWorkflow('cd.yml', `on: push
 jobs:
     staging:
-        uses: Pursuit-Amsterdam/workflows/.github/workflows/web-cd.yml@main
+        uses: integrators-ai/workflows/.github/workflows/cd-swarm.yml@v2
         with:
             environment: 'staging'
             onepassword_vault: my-site-staging
             onepassword_item: my-site-staging-secrets
     production:
-        uses: Pursuit-Amsterdam/workflows/.github/workflows/web-cd.yml@main
+        uses: integrators-ai/workflows/.github/workflows/cd-swarm.yml@v2
         with:
             environment: Production
             onepassword_vault: 'my-site-production'
             onepassword_item: "my-site-production-secrets"
     swarm:
-        uses: Pursuit-Amsterdam/workflows/.github/workflows/vm-cd.yml@main
+        uses: integrators-ai/workflows/.github/workflows/cd-swarm.yml@v2
         with:
             onepassword_vault: \${{ vars.OP_VAULT }}
             onepassword_item: \${{ vars.OP_ITEM }}
@@ -33,7 +33,7 @@ jobs:
     const v2 = parseWorkflow('ci.yml', `on: push
 jobs:
     run-ci:
-        uses: Pursuit-Amsterdam/workflows/.github/workflows/ci.yml@v2
+        uses: integrators-ai/workflows/.github/workflows/ci.yml@v2
         with:
             onepassword-vault: tellr-webapp-staging
             onepassword-item: tellr-webapp-staging-secrets
@@ -43,7 +43,7 @@ jobs:
 });
 
 test('reviewField: a plain-text field that looks like a secret', () => {
-    for (const label of ['JWT_SECRET_KEY', 'DATABASE_URL', 'AZURE_OPENAI_KEY', 'SMTP_PASSWORD', 'VERCEL_TOKEN', 'CLOUDFLARE_ORIGIN_KEY', 'AUTH_MICROSOFT_ENTRA_SECRET', 'SENTRY_DSN']) {
+    for (const label of ['JWT_SECRET_KEY', 'DATABASE_URL', 'AZURE_OPENAI_KEY', 'SMTP_PASSWORD', 'DEPLOY_TOKEN', 'CLOUDFLARE_ORIGIN_KEY', 'AUTH_MICROSOFT_ENTRA_SECRET', 'SENTRY_DSN']) {
         assert.match(reviewField({ label, type: 'STRING', length: 40 }) ?? '', /looks like a secret/, label);
     }
     for (const label of ['NEXT_PUBLIC_API_KEY', 'WORKER_REPLICAS', 'LOG_LEVEL', 'APP_HOST', 'ACME_EMAIL', 'STRIPE_PUBLIC_KEY', 'NEXT_PUBLIC_SENTRY_DSN']) {
@@ -67,13 +67,13 @@ test('state: concealed or plain', () => {
 
 test('expected: what the label says', () => {
     const cases: Record<string, ReturnType<typeof expected>> = {
-        JWT_SECRET_KEY: 'concealed', DATABASE_URL: 'concealed', DATABASE_URL_SYNC: 'concealed', REDIS_URL: 'concealed', SMTP_PASSWORD: 'concealed', VERCEL_TOKEN: 'concealed',
+        JWT_SECRET_KEY: 'concealed', DATABASE_URL: 'concealed', DATABASE_URL_SYNC: 'concealed', REDIS_URL: 'concealed', SMTP_PASSWORD: 'concealed', DEPLOY_TOKEN: 'concealed',
         AZURE_OPENAI_KEY: 'concealed', SENTRY_DSN: 'concealed', AUTH_MICROSOFT_ENTRA_SECRET: 'concealed', OP_SERVICE_ACCOUNT_TOKEN: 'concealed', CLOUDFLARE_ORIGIN_CERT: 'concealed',
         NEXT_PUBLIC_API_URL: 'plain', NEXT_PUBLIC_SENTRY_DSN: 'plain', STRIPE_PUBLISHABLE_KEY: 'plain', APP_HOST: 'plain', WORKER_REPLICAS: 'plain', LOG_LEVEL: 'plain',
-        ACME_EMAIL: 'plain', AUTH_MICROSOFT_ENTRA_ID: 'plain', VERCEL_ORG_ID: 'plain', API_URL: 'plain', CORS_ORIGINS: 'plain', S3_BUCKET: 'plain',
+        ACME_EMAIL: 'plain', AUTH_MICROSOFT_ENTRA_ID: 'plain', REGISTRY_ORG_ID: 'plain', API_URL: 'plain', CORS_ORIGINS: 'plain', S3_BUCKET: 'plain',
         FEATURE_X: 'unsure', AUTH_TRUST_HOST: 'plain', ASANA_WORKSPACE: 'unsure',
         BACKUP_BLOB_SAS_URL: 'concealed', AZURE_STORAGE_SAS: 'concealed', SLACK_WEBHOOK_URL: 'concealed', TEAMS_WEBHOOK: 'concealed', CLASS_NAME: 'plain', SASS_PATH: 'plain',
-        NEXT_PRIVATE_DEBUG_CACHE: 'plain', PUBLIC_SITE_TOKEN: 'plain', SUPABASE_PUBLIC_ANON_KEY: 'plain', NEXT_PUBLIC_SECRET_SAUCE: 'plain', SMTP_PASS: 'concealed', DB_PASS: 'concealed', ENCRYPTION_KEY1: 'concealed', KEYCLOAK_CLIENT_SECRET: 'concealed', AZURE_KEY_VAULT: 'plain', SESSION_SECRET: 'concealed',
+        NEXT_PRIVATE_DEBUG_CACHE: 'plain', PUBLIC_SITE_TOKEN: 'plain', PUBLIC_ANON_KEY: 'plain', NEXT_PUBLIC_SECRET_SAUCE: 'plain', SMTP_PASS: 'concealed', DB_PASS: 'concealed', ENCRYPTION_KEY1: 'concealed', KEYCLOAK_CLIENT_SECRET: 'concealed', AZURE_KEY_VAULT: 'plain', SESSION_SECRET: 'concealed',
     };
     for (const [label, want] of Object.entries(cases)) assert.equal(expected(label), want, label);
 });

@@ -1,9 +1,9 @@
 // The setup-onepassword action against a fake `op` on PATH: it masks only the
 // secret fields (every type but the plain ones), escaped, a multiline one line
-// by line; every field with a valid name reaches GITHUB_ENV, the Vercel env
-// file and the build args whole, a multiline one (a PEM) included.
+// by line; every field with a valid name reaches GITHUB_ENV and the build
+// args whole, a multiline one (a PEM) included.
 import assert from 'node:assert/strict';
-import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { bash, fakes, lines, script, steps, tempDir } from './steps.ts';
@@ -77,9 +77,7 @@ function run(env: Record<string, string> = {}, json: string = JSON.stringify(ite
             OP_SERVICE_ACCOUNT_TOKEN: 'ops_x',
             OP_VAULT_NAME: 'vault',
             OP_ITEM_NAME: 'item',
-            EXPORT_FOR_VERCEL: 'false',
             EXPORT_BUILD_ARGS: 'false',
-            VERCEL_ENV_FILE: 'vercel_env_args.bin',
             ...env,
         },
     });
@@ -165,24 +163,6 @@ test('an item without fields, or no JSON, fails the step', () => {
     }
 });
 
-test('the Vercel env file has every field as --env NAME=value', () => {
-    const r = run({ EXPORT_FOR_VERCEL: 'true' });
-    assert.equal(r.code, 0, r.output);
-    // $PWD of the step: the real path (on macOS the temp dir is a symlink).
-    const file = join(realpathSync(r.dir), 'vercel_env_args.bin');
-    assert.equal(r.env.VERCEL_ENV_ARGS_BIN, file);
-    const args = readFileSync(file, 'utf8').split('\0').slice(0, -1);
-    const pairs: string[] = [];
-    for (let i = 0; i < args.length; i += 2) {
-        assert.equal(args[i], '--env');
-        pairs.push(args[i + 1]);
-    }
-    assert.deepEqual(
-        pairs,
-        Object.entries(exported).map(([k, v]) => `${k}=${v}`),
-    );
-});
-
 // A build arg ends up in the image, so never a secret type. The list is one
 // line, so a multiline plain field stays out, with a warning.
 test('build args: the plain single-line fields', () => {
@@ -196,9 +176,8 @@ test('build args: the plain single-line fields', () => {
     assert.doesNotMatch(r.output, /::warning::NEXT_PUBLIC_API_URL /);
 });
 
-test('no build args and no Vercel file unless asked', () => {
+test('no build args unless asked', () => {
     const r = run();
     assert.equal(r.code, 0, r.output);
     assert.equal(r.out.build_args, undefined);
-    assert.equal(r.env.VERCEL_ENV_ARGS_BIN, undefined);
 });

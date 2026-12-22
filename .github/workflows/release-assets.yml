@@ -21,7 +21,7 @@ name: "Release Assets"
 #     contents: write
 #   jobs:
 #     assets:
-#       uses: Pursuit-Amsterdam/workflows/.github/workflows/release-assets.yml@v2
+#       uses: integrators-ai/workflows/.github/workflows/release-assets.yml@v2
 #       with:
 #         script: docs:pdf
 #         files: dist/*.pdf
@@ -63,7 +63,7 @@ jobs:
         run: echo "version=$(cat .nvmrc 2>/dev/null || echo 22.x)" >> "$GITHUB_OUTPUT"
 
       - name: Setup Node.js and pnpm
-        uses: Pursuit-Amsterdam/workflows/.github/actions/setup-node-pnpm@v2
+        uses: integrators-ai/workflows/.github/actions/setup-node-pnpm@v2
         with:
           node-version: ${{ steps.node.outputs.version }}
           node-auth-token: ${{ secrets.GITHUB_TOKEN }}

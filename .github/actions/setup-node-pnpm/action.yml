@@ -61,7 +61,7 @@ runs:
       run: |
         if [ -n "${NODE_AUTH_TOKEN}" ]; then
           echo "Configuring GitHub Packages authentication..."
-          printf "@pursuit-amsterdam:registry=https://npm.pkg.github.com\nalways-auth=true\n" >> .npmrc
+          printf "@integrators-ai:registry=https://npm.pkg.github.com\nalways-auth=true\n" >> .npmrc
           printf "//npm.pkg.github.com/:_authToken=%s\n" "${NODE_AUTH_TOKEN}" >> .npmrc
           echo "✓ Authentication configured"
         else

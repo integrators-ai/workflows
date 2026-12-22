@@ -12,7 +12,7 @@ inputs:
     required: false
     default: ""
   generated-elsewhere:
-    description: "'true' when an earlier step generated code too (translations pull): typecheck even without codegen"
+    description: "'true' when an earlier step generated code too: typecheck even without codegen"
     required: false
     default: "false"
   codegen-check:
